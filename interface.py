@@ -198,12 +198,23 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             border-left: 4px solid;
             font-size: 14px;
             line-height: 1.6;
+            cursor: pointer;
+            transition: box-shadow 0.2s, transform 0.15s;
+        }
+
+        .annotation-item:hover {
+            transform: translateX(4px);
+        }
+
+        .annotation-item.ann-active {
+            box-shadow: 0 0 0 2px rgba(74,144,217,0.5);
         }
 
         .ann-scan { background: #e8f6f7; border-color: #0d7377; }
         .ann-join { background: #e8f8f0; border-color: #14a76c; }
         .ann-sort { background: #fef3e8; border-color: #e8630a; }
         .ann-aggregate { background: #f3edf8; border-color: #6c3483; }
+        .ann-limit, .ann-unique, .ann-materialize, .ann-subquery, .ann-cte { background: #f5f5f5; border-color: #7f8c8d; }
 
         .ann-type {
             font-weight: 700;
@@ -211,6 +222,27 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             font-size: 11px;
             letter-spacing: 0.5px;
             margin-bottom: 4px;
+        }
+
+        /* SQL keyword highlights */
+        .sql-highlight {
+            padding: 1px 3px;
+            border-radius: 3px;
+            cursor: pointer;
+            border-bottom: 2px solid;
+            transition: background 0.2s;
+            font-weight: 600;
+        }
+        .sql-highlight:hover {
+            filter: brightness(0.92);
+        }
+        .sql-highlight.hl-scan { background: #d0eeef; border-color: #0d7377; color: #0d7377; }
+        .sql-highlight.hl-join { background: #cef2e2; border-color: #14a76c; color: #14a76c; }
+        .sql-highlight.hl-sort { background: #fde8d2; border-color: #e8630a; color: #e8630a; }
+        .sql-highlight.hl-aggregate { background: #e8daf0; border-color: #6c3483; color: #6c3483; }
+        .sql-highlight.hl-active {
+            filter: brightness(0.85);
+            box-shadow: 0 0 0 2px currentColor;
         }
 
         .ann-scan .ann-type { color: #0d7377; }
@@ -232,7 +264,20 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             overflow-y: auto;
         }
 
-        .qep-cost { font-size: 16px; font-weight: 600; margin-bottom: 12px; color: #333; }
+        .qep-cost {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 14px;
+            color: #1a1a2e;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .qep-cost .cost-value {
+            font-size: 24px;
+            font-weight: 800;
+            color: #4a90d9;
+        }
         .aqp-section { margin-bottom: 20px; }
         .aqp-header { font-weight: 600; font-size: 15px; color: #16213e; margin-bottom: 4px; }
         .aqp-meta { font-size: 13px; color: #888; margin-bottom: 8px; }
@@ -362,14 +407,17 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             background: white;
             border: 2px solid #4a90d9;
             border-radius: 10px;
-            padding: 10px 16px;
+            padding: 0;
             min-width: 160px;
-            max-width: 240px;
+            max-width: 260px;
             text-align: center;
             position: relative;
             cursor: default;
             transition: box-shadow 0.2s;
             z-index: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
         }
 
         .tree-node-box:hover {
@@ -378,40 +426,43 @@ _INDEX_HTML = r"""<!DOCTYPE html>
 
         .tree-node-type {
             font-weight: 700;
-            font-size: 13px;
-            color: #1a1a2e;
-            margin-bottom: 4px;
+            font-size: 14px;
+            color: white;
+            background: #4a90d9;
+            padding: 6px 14px;
+            order: 3;
+        }
+
+        .tree-node-content {
+            padding: 10px 14px;
+            order: 1;
         }
 
         .tree-node-detail {
-            font-size: 11px;
-            color: #666;
-            line-height: 1.4;
+            font-size: 13px;
+            font-weight: 500;
+            color: #333;
+            line-height: 1.5;
+            margin-bottom: 4px;
         }
 
         .tree-node-cost {
-            font-size: 11px;
-            color: #4a90d9;
-            font-weight: 600;
-            margin-top: 4px;
+            font-size: 10px;
+            color: #888;
+            font-weight: 500;
         }
 
         /* Color variants for node types */
         .tree-node-box.node-scan { border-color: #0d7377; }
-        .tree-node-box.node-scan .tree-node-type { color: #0d7377; }
-        .tree-node-box.node-scan .tree-node-cost { color: #0d7377; }
+        .tree-node-box.node-scan .tree-node-type { background: #0d7377; }
         .tree-node-box.node-join { border-color: #14a76c; }
-        .tree-node-box.node-join .tree-node-type { color: #14a76c; }
-        .tree-node-box.node-join .tree-node-cost { color: #14a76c; }
+        .tree-node-box.node-join .tree-node-type { background: #14a76c; }
         .tree-node-box.node-sort { border-color: #e8630a; }
-        .tree-node-box.node-sort .tree-node-type { color: #e8630a; }
-        .tree-node-box.node-sort .tree-node-cost { color: #e8630a; }
+        .tree-node-box.node-sort .tree-node-type { background: #e8630a; }
         .tree-node-box.node-aggregate { border-color: #6c3483; }
-        .tree-node-box.node-aggregate .tree-node-type { color: #6c3483; }
-        .tree-node-box.node-aggregate .tree-node-cost { color: #6c3483; }
+        .tree-node-box.node-aggregate .tree-node-type { background: #6c3483; }
         .tree-node-box.node-other { border-color: #7f8c8d; }
-        .tree-node-box.node-other .tree-node-type { color: #7f8c8d; }
-        .tree-node-box.node-other .tree-node-cost { color: #7f8c8d; }
+        .tree-node-box.node-other .tree-node-type { background: #7f8c8d; }
 
         .view-toggle {
             display: inline-flex;
@@ -599,22 +650,85 @@ _INDEX_HTML = r"""<!DOCTYPE html>
 
     function renderAnnotations(query, annotations) {
         const container = document.getElementById('tab-annotations');
-        let html = '<div class="sql-display">' + escapeHtml(query) + '</div>';
 
         if (!annotations || annotations.length === 0) {
-            html += '<div class="empty-state">No annotations generated.</div>';
-        } else {
-            html += '<ul class="annotation-list">';
-            for (const ann of annotations) {
-                const cls = 'ann-' + ann.target;
-                html += '<li class="annotation-item ' + cls + '">';
-                html += '<div class="ann-type">' + escapeHtml(ann.target) + '</div>';
-                html += '<div>' + escapeHtml(ann.description) + '</div>';
-                html += '</li>';
-            }
-            html += '</ul>';
+            container.innerHTML = '<div class="sql-display">' + escapeHtml(query) + '</div>' +
+                '<div class="empty-state">No annotations generated.</div>';
+            return;
         }
+
+        // Build highlighted SQL
+        let sqlHtml = escapeHtml(query);
+
+        // Collect all highlights: {text, annIdx, target}
+        const highlights = [];
+        annotations.forEach((ann, idx) => {
+            if (!ann.sql_keywords) return;
+            ann.sql_keywords.forEach(kw => {
+                if (kw && kw.trim() && kw.trim().length > 1) {
+                    highlights.push({ text: kw.trim(), idx: idx, target: ann.target });
+                }
+            });
+        });
+
+        // Sort by length descending so longer matches are replaced first
+        highlights.sort((a, b) => b.text.length - a.text.length);
+
+        // Replace each keyword (case-insensitive, first match only per keyword)
+        const used = new Set();
+        for (const hl of highlights) {
+            const escaped = escapeHtml(hl.text);
+            const safePattern = escaped.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp('(?!<[^>]*?)(' + safePattern + ')(?![^<]*?>)', 'i');
+            const key = hl.text.toLowerCase();
+            if (used.has(key)) continue;
+            if (regex.test(sqlHtml)) {
+                sqlHtml = sqlHtml.replace(regex,
+                    '<span class="sql-highlight hl-' + hl.target + '" data-ann="' + hl.idx + '">$1</span>');
+                used.add(key);
+            }
+        }
+
+        let html = '<div class="sql-display">' + sqlHtml + '</div>';
+
+        // Annotation cards
+        html += '<ul class="annotation-list">';
+        annotations.forEach((ann, idx) => {
+            const cls = 'ann-' + ann.target;
+            html += '<li class="annotation-item ' + cls + '" data-ann="' + idx + '">';
+            html += '<div class="ann-type">' + escapeHtml(ann.target) + '</div>';
+            html += '<div>' + escapeHtml(ann.description) + '</div>';
+            html += '</li>';
+        });
+        html += '</ul>';
+
         container.innerHTML = html;
+
+        // Wire up hover/click interactions between SQL highlights and annotation cards
+        container.querySelectorAll('.sql-highlight').forEach(span => {
+            const annIdx = span.getAttribute('data-ann');
+            span.addEventListener('mouseenter', () => highlightPair(container, annIdx, true));
+            span.addEventListener('mouseleave', () => highlightPair(container, annIdx, false));
+            span.addEventListener('click', () => {
+                const card = container.querySelector('.annotation-item[data-ann="' + annIdx + '"]');
+                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
+        });
+
+        container.querySelectorAll('.annotation-item').forEach(card => {
+            const annIdx = card.getAttribute('data-ann');
+            card.addEventListener('mouseenter', () => highlightPair(container, annIdx, true));
+            card.addEventListener('mouseleave', () => highlightPair(container, annIdx, false));
+        });
+    }
+
+    function highlightPair(container, annIdx, active) {
+        container.querySelectorAll('.sql-highlight[data-ann="' + annIdx + '"]').forEach(el => {
+            el.classList.toggle('hl-active', active);
+        });
+        container.querySelectorAll('.annotation-item[data-ann="' + annIdx + '"]').forEach(el => {
+            el.classList.toggle('ann-active', active);
+        });
     }
 
     /* ---- Tree builder ---- */
@@ -634,21 +748,27 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         const cost = (node['Total Cost'] || 0).toFixed(1);
         const rows = node['Plan Rows'] || 0;
 
-        let detail = '';
-        if (node['Relation Name']) detail += escapeHtml(node['Relation Name']);
-        if (node['Alias'] && node['Alias'] !== node['Relation Name']) detail += ' (' + escapeHtml(node['Alias']) + ')';
-        if (node['Index Name']) detail += '<br>Index: ' + escapeHtml(node['Index Name']);
-        if (node['Hash Cond']) detail += '<br>' + escapeHtml(node['Hash Cond']);
-        if (node['Merge Cond']) detail += '<br>' + escapeHtml(node['Merge Cond']);
-        if (node['Join Type']) detail += '<br>Join: ' + escapeHtml(node['Join Type']);
-        if (node['Filter']) detail += '<br>Filter: ' + escapeHtml(node['Filter']);
-        if (node['Sort Key']) detail += '<br>Sort: ' + escapeHtml(node['Sort Key'].join(', '));
-        if (node['Group Key']) detail += '<br>Group: ' + escapeHtml(node['Group Key'].join(', '));
+        let detailParts = [];
+        if (node['Relation Name']) {
+            let r = escapeHtml(node['Relation Name']);
+            if (node['Alias'] && node['Alias'] !== node['Relation Name']) r += ' (' + escapeHtml(node['Alias']) + ')';
+            detailParts.push(r);
+        }
+        if (node['Index Name']) detailParts.push('Index: ' + escapeHtml(node['Index Name']));
+        if (node['Hash Cond']) detailParts.push(escapeHtml(node['Hash Cond']));
+        if (node['Merge Cond']) detailParts.push(escapeHtml(node['Merge Cond']));
+        if (node['Join Type']) detailParts.push('Join: ' + escapeHtml(node['Join Type']));
+        if (node['Filter']) detailParts.push('Filter: ' + escapeHtml(node['Filter']));
+        if (node['Sort Key']) detailParts.push('Sort: ' + escapeHtml(node['Sort Key'].join(', ')));
+        if (node['Group Key']) detailParts.push('Group: ' + escapeHtml(node['Group Key'].join(', ')));
+        const detail = detailParts.join('<br>');
 
         let html = '<div class="tree-node-box ' + cls + '">';
         html += '<div class="tree-node-type">' + nodeType + '</div>';
+        html += '<div class="tree-node-content">';
         if (detail) html += '<div class="tree-node-detail">' + detail + '</div>';
         html += '<div class="tree-node-cost">Cost: ' + cost + ' | Rows: ' + rows + '</div>';
+        html += '</div>';
         html += '</div>';
 
         const children = node['Plans'] || [];
@@ -665,7 +785,7 @@ _INDEX_HTML = r"""<!DOCTYPE html>
 
     function renderPlanWithToggle(containerId, plan, label) {
         const cost = plan[0].Plan['Total Cost'];
-        let html = '<div class="qep-cost">' + escapeHtml(label) + ' Total Cost: ' + cost.toFixed(1) + '</div>';
+        let html = '<div class="qep-cost">' + escapeHtml(label) + ' Total Cost: <span class="cost-value">' + cost.toFixed(1) + '</span></div>';
         html += '<div class="view-toggle">';
         html += '<button class="active" onclick="showView(this, \'' + containerId + '\', \'tree\')">Tree</button>';
         html += '<button onclick="showView(this, \'' + containerId + '\', \'json\')">JSON</button>';
