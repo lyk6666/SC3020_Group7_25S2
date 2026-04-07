@@ -265,6 +265,177 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         @keyframes spin { to { transform: rotate(360deg); } }
 
         .empty-state { text-align: center; padding: 60px 20px; color: #aaa; font-size: 15px; }
+
+        /* --- Tree Visualization (CSS-connector based) --- */
+        .tree-container {
+            overflow-x: auto;
+            padding: 30px 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .tree,
+        .tree ul {
+            padding: 0;
+            margin: 0;
+            list-style: none;
+            position: relative;
+            display: flex;
+            justify-content: center;
+        }
+
+        .tree ul {
+            padding-top: 40px;
+        }
+
+        /* Vertical stem from parent box down to the children horizontal bar */
+        .tree ul::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 0;
+            height: 40px;
+            border-left: 2px solid #b0bec5;
+        }
+
+        .tree li {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            padding-top: 40px;
+            padding-left: 12px;
+            padding-right: 12px;
+        }
+
+        /* Root li: no top padding, no connectors */
+        .tree > li {
+            padding-top: 0;
+        }
+
+        .tree > li::before,
+        .tree > li::after {
+            display: none;
+        }
+
+        /* Vertical line up from each child node to the horizontal bar */
+        .tree li::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 0;
+            height: 40px;
+            border-left: 2px solid #b0bec5;
+        }
+
+        /* Horizontal bar connecting siblings */
+        .tree li::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 0;
+            border-top: 2px solid #b0bec5;
+        }
+
+        /* First child: horizontal bar only right half */
+        .tree li:first-child::after {
+            left: 50%;
+            width: 50%;
+        }
+
+        /* Last child: horizontal bar only left half */
+        .tree li:last-child::after {
+            left: 0;
+            width: 50%;
+        }
+
+        /* Only child: no horizontal bar at all */
+        .tree li:only-child::after {
+            display: none;
+        }
+
+        .tree-node-box {
+            background: white;
+            border: 2px solid #4a90d9;
+            border-radius: 10px;
+            padding: 10px 16px;
+            min-width: 160px;
+            max-width: 240px;
+            text-align: center;
+            position: relative;
+            cursor: default;
+            transition: box-shadow 0.2s;
+            z-index: 1;
+        }
+
+        .tree-node-box:hover {
+            box-shadow: 0 4px 12px rgba(74, 144, 217, 0.25);
+        }
+
+        .tree-node-type {
+            font-weight: 700;
+            font-size: 13px;
+            color: #1a1a2e;
+            margin-bottom: 4px;
+        }
+
+        .tree-node-detail {
+            font-size: 11px;
+            color: #666;
+            line-height: 1.4;
+        }
+
+        .tree-node-cost {
+            font-size: 11px;
+            color: #4a90d9;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        /* Color variants for node types */
+        .tree-node-box.node-scan { border-color: #0d7377; }
+        .tree-node-box.node-scan .tree-node-type { color: #0d7377; }
+        .tree-node-box.node-scan .tree-node-cost { color: #0d7377; }
+        .tree-node-box.node-join { border-color: #14a76c; }
+        .tree-node-box.node-join .tree-node-type { color: #14a76c; }
+        .tree-node-box.node-join .tree-node-cost { color: #14a76c; }
+        .tree-node-box.node-sort { border-color: #e8630a; }
+        .tree-node-box.node-sort .tree-node-type { color: #e8630a; }
+        .tree-node-box.node-sort .tree-node-cost { color: #e8630a; }
+        .tree-node-box.node-aggregate { border-color: #6c3483; }
+        .tree-node-box.node-aggregate .tree-node-type { color: #6c3483; }
+        .tree-node-box.node-aggregate .tree-node-cost { color: #6c3483; }
+        .tree-node-box.node-other { border-color: #7f8c8d; }
+        .tree-node-box.node-other .tree-node-type { color: #7f8c8d; }
+        .tree-node-box.node-other .tree-node-cost { color: #7f8c8d; }
+
+        .view-toggle {
+            display: inline-flex;
+            gap: 0;
+            margin-bottom: 14px;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #ddd;
+        }
+
+        .view-toggle button {
+            padding: 6px 16px;
+            border: none;
+            background: #f5f5f5;
+            font-size: 13px;
+            cursor: pointer;
+            color: #666;
+            transition: all 0.2s;
+        }
+
+        .view-toggle button.active {
+            background: #4a90d9;
+            color: white;
+        }
     </style>
 </head>
 <body>
@@ -446,16 +617,82 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         container.innerHTML = html;
     }
 
+    /* ---- Tree builder ---- */
+    function getNodeClass(nodeType) {
+        const t = nodeType.toLowerCase();
+        if (t.includes('scan')) return 'node-scan';
+        if (t.includes('join') || t.includes('nested loop')) return 'node-join';
+        if (t.includes('sort')) return 'node-sort';
+        if (t.includes('aggregate') || t.includes('group')) return 'node-aggregate';
+        return 'node-other';
+    }
+
+    function buildTreeHtml(node) {
+        if (!node) return '';
+        const cls = getNodeClass(node['Node Type'] || '');
+        const nodeType = escapeHtml(node['Node Type'] || 'Unknown');
+        const cost = (node['Total Cost'] || 0).toFixed(1);
+        const rows = node['Plan Rows'] || 0;
+
+        let detail = '';
+        if (node['Relation Name']) detail += escapeHtml(node['Relation Name']);
+        if (node['Alias'] && node['Alias'] !== node['Relation Name']) detail += ' (' + escapeHtml(node['Alias']) + ')';
+        if (node['Index Name']) detail += '<br>Index: ' + escapeHtml(node['Index Name']);
+        if (node['Hash Cond']) detail += '<br>' + escapeHtml(node['Hash Cond']);
+        if (node['Merge Cond']) detail += '<br>' + escapeHtml(node['Merge Cond']);
+        if (node['Join Type']) detail += '<br>Join: ' + escapeHtml(node['Join Type']);
+        if (node['Filter']) detail += '<br>Filter: ' + escapeHtml(node['Filter']);
+        if (node['Sort Key']) detail += '<br>Sort: ' + escapeHtml(node['Sort Key'].join(', '));
+        if (node['Group Key']) detail += '<br>Group: ' + escapeHtml(node['Group Key'].join(', '));
+
+        let html = '<div class="tree-node-box ' + cls + '">';
+        html += '<div class="tree-node-type">' + nodeType + '</div>';
+        if (detail) html += '<div class="tree-node-detail">' + detail + '</div>';
+        html += '<div class="tree-node-cost">Cost: ' + cost + ' | Rows: ' + rows + '</div>';
+        html += '</div>';
+
+        const children = node['Plans'] || [];
+        if (children.length > 0) {
+            html += '<ul>';
+            for (const child of children) {
+                html += '<li>' + buildTreeHtml(child) + '</li>';
+            }
+            html += '</ul>';
+        }
+
+        return html;
+    }
+
+    function renderPlanWithToggle(containerId, plan, label) {
+        const cost = plan[0].Plan['Total Cost'];
+        let html = '<div class="qep-cost">' + escapeHtml(label) + ' Total Cost: ' + cost.toFixed(1) + '</div>';
+        html += '<div class="view-toggle">';
+        html += '<button class="active" onclick="showView(this, \'' + containerId + '\', \'tree\')">Tree</button>';
+        html += '<button onclick="showView(this, \'' + containerId + '\', \'json\')">JSON</button>';
+        html += '</div>';
+        html += '<div id="' + containerId + '-tree" class="tree-container">';
+        html += '<ul class="tree"><li>' + buildTreeHtml(plan[0].Plan) + '</li></ul>';
+        html += '</div>';
+        html += '<div id="' + containerId + '-json" style="display:none;">';
+        html += '<div class="json-display">' + escapeHtml(JSON.stringify(plan, null, 2)) + '</div>';
+        html += '</div>';
+        return html;
+    }
+
+    function showView(btn, containerId, view) {
+        btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(containerId + '-tree').style.display = view === 'tree' ? 'block' : 'none';
+        document.getElementById(containerId + '-json').style.display = view === 'json' ? 'block' : 'none';
+    }
+
     function renderQEP(qep) {
         const container = document.getElementById('tab-qep');
         if (!qep || qep.length === 0) {
             container.innerHTML = '<div class="empty-state">No QEP data.</div>';
             return;
         }
-        const cost = qep[0].Plan['Total Cost'];
-        let html = '<div class="qep-cost">QEP Total Cost: ' + cost.toFixed(1) + '</div>';
-        html += '<div class="json-display">' + escapeHtml(JSON.stringify(qep, null, 2)) + '</div>';
-        container.innerHTML = html;
+        container.innerHTML = renderPlanWithToggle('qep-view', qep, 'QEP');
     }
 
     function renderAQPs(aqps) {
@@ -466,15 +703,14 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         }
 
         let html = '';
-        for (const aqp of aqps) {
+        for (let i = 0; i < aqps.length; i++) {
+            const aqp = aqps[i];
             html += '<div class="aqp-section">';
             html += '<div class="aqp-header">' + escapeHtml(aqp.name) + '</div>';
             html += '<div class="aqp-meta">Disabled: ' + escapeHtml(aqp.disabled.join(', ')) + '</div>';
 
             if (aqp.plan) {
-                const cost = aqp.plan[0].Plan['Total Cost'];
-                html += '<div class="aqp-meta">Total Cost: ' + cost.toFixed(1) + '</div>';
-                html += '<div class="json-display">' + escapeHtml(JSON.stringify(aqp.plan, null, 2)) + '</div>';
+                html += renderPlanWithToggle('aqp-view-' + i, aqp.plan, aqp.name);
             } else if (aqp.error) {
                 html += '<div class="aqp-meta" style="color:#c0392b;">Error: ' + escapeHtml(aqp.error) + '</div>';
             }
