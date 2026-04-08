@@ -192,9 +192,7 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         }
         .aqp-cell:hover { border-color: #4a90d9; background: #eef5fc; }
         .aqp-cell.aqp-selected { border-color: #4a90d9; background: #dbeafe; box-shadow: 0 0 0 1px #4a90d9; }
-        .aqp-cell.aqp-same { border-color: #e74c3c; background: #fdecea; border-style: dashed; }
-        .aqp-cell.aqp-same .aqp-cell-diff { color: #c0392b; font-weight: 600; }
-        .aqp-cell.aqp-same .aqp-cell-cost { color: #e74c3c; }
+        .aqp-cell.aqp-same { border-color: #bbb; opacity: 0.5; }
 
         .aqp-cell-name { font-weight: 600; font-size: 11px; color: #333; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .aqp-cell-cost { font-size: 11px; color: #4a90d9; font-weight: 600; }
@@ -213,6 +211,8 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             flex: 1;
             min-width: 120px;
         }
+
+        #col-0, #col-1 { flex: 1.5; }
 
         .col-resize-handle {
             width: 6px;
@@ -356,6 +356,68 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         .sql-highlight.hl-aggregate { background: #e8daf0; border-color: #6c3483; color: #6c3483; }
         .sql-highlight.hl-active { filter: brightness(0.85); box-shadow: 0 0 0 2px currentColor; }
 
+        /* ===== Annotation index badges ===== */
+        .ann-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 16px; height: 16px; border-radius: 50%; font-size: 9px; font-weight: 700;
+            color: white; margin-left: 2px; vertical-align: super; line-height: 1;
+            position: relative; top: -2px;
+        }
+        .sql-highlight .ann-badge { font-family: system-ui, sans-serif; }
+        .ann-badge.badge-scan { background: #0d7377; }
+        .ann-badge.badge-join { background: #14a76c; }
+        .ann-badge.badge-sort { background: #e8630a; }
+        .ann-badge.badge-aggregate { background: #6c3483; }
+        .ann-badge.badge-other { background: #7f8c8d; }
+        .annotation-item .ann-badge { margin-right: 5px; margin-left: 0; vertical-align: middle; top: 0; display: inline-flex; }
+
+        /* ===== Annotation view toggle ===== */
+        .ann-view-toggle {
+            display: inline-flex; border-radius: 5px; overflow: hidden; border: 1px solid #ddd;
+            margin-left: auto;
+        }
+        .ann-view-toggle button {
+            padding: 3px 10px; border: none; background: #f5f5f5;
+            font-size: 10px; cursor: pointer; color: #666; transition: all 0.2s;
+        }
+        .ann-view-toggle button.active { background: #4a90d9; color: white; }
+
+        /* ===== Popover view ===== */
+        .ann-popover {
+            position: absolute; z-index: 100; background: white;
+            border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.18);
+            padding: 10px 14px; max-width: 380px; min-width: 220px;
+            border-left: 4px solid; font-size: 12px; line-height: 1.5;
+            pointer-events: auto;
+        }
+        .ann-popover .ann-type { font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px; margin-bottom: 3px; }
+        .ann-popover.pop-scan { border-color: #0d7377; }
+        .ann-popover.pop-join { border-color: #14a76c; }
+        .ann-popover.pop-sort { border-color: #e8630a; }
+        .ann-popover.pop-aggregate { border-color: #6c3483; }
+        .ann-popover .pop-close {
+            position: absolute; top: 4px; right: 8px; cursor: pointer;
+            font-size: 14px; color: #999; background: none; border: none;
+        }
+        .ann-popover .pop-close:hover { color: #333; }
+
+        /* ===== Margin view ===== */
+        .ann-margin-wrap {
+            display: flex; position: relative; gap: 0;
+        }
+        .ann-margin-sql {
+            flex: 1; min-width: 0;
+        }
+        .ann-margin-svg {
+            width: 60px; flex-shrink: 0; position: relative; z-index: 10;
+        }
+        .ann-margin-svg svg { width: 100%; height: 100%; overflow: visible; position: absolute; top: 0; left: 0; pointer-events: none; }
+        .ann-margin-svg polyline { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; pointer-events: auto; }
+        .ann-margin-cards {
+            flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px;
+        }
+        .ann-margin-cards .annotation-item { margin-bottom: 0; font-size: 11px; padding: 8px 10px; }
+
         /* ===== Tree nodes ===== */
         .tree-container { display: flex; justify-content: center; }
 
@@ -396,6 +458,7 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             overflow: hidden; display: flex; flex-direction: column;
         }
         .tree-node-box:hover { box-shadow: 0 4px 12px rgba(74,144,217,0.25); }
+        .tree-node-box.node-highlighted { box-shadow: 0 0 0 3px #f39c12, 0 4px 16px rgba(243,156,18,0.4); transform: scale(1.05); transition: all 0.15s; }
 
         .tree-node-type {
             font-weight: 700; font-size: 12px; color: white;
@@ -490,7 +553,13 @@ _INDEX_HTML = r"""<!DOCTYPE html>
     <div class="bottom-row" id="bottom-row">
         <!-- Left: Query + Annotations -->
         <div class="detail-panel" id="col-0">
-            <div class="detail-panel-header">Query + Annotations</div>
+            <div class="detail-panel-header">Query + Annotations
+                <div class="ann-view-toggle" id="ann-view-toggle">
+                    <button class="active" onclick="setAnnView('list',this)">List</button>
+                    <button onclick="setAnnView('popover',this)">Popover</button>
+                    <button onclick="setAnnView('margin',this)">Margin</button>
+                </div>
+            </div>
             <div class="detail-panel-body" id="panel-annotations">
                 <div class="empty-state">Run a query to see annotations.</div>
             </div>
@@ -544,6 +613,12 @@ _INDEX_HTML = r"""<!DOCTYPE html>
     let connected = false;
     let currentAqps = [];
     let currentQep = null;
+    let currentAnnotations = [];
+    let annNodeMap = {};  // annotation index -> [node-id, ...]
+    let annViewMode = 'list';  // 'list' | 'popover' | 'margin'
+    let lastQuery = '';
+    let nodeIdCounter = 0;
+    let nodeMetadata = {};  // node-id -> {nodeType, relation, condition, sortKey, groupKey}
 
     // Pan & zoom state per panel
     const panelState = {
@@ -607,9 +682,12 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             if (result.status === 'ok') {
                 currentQep = result.data.qep;
                 currentAqps = result.data.aqps;
-                renderAnnotations(query, result.data.annotations);
+                currentAnnotations = result.data.annotations || [];
+                renderAnnotations(query, currentAnnotations);
+                lastQuery = query;
                 renderQEPDetail(result.data.qep);
                 renderAQPGrid(result.data.aqps, result.data.qep);
+                buildAnnNodeMap();
                 // Clear AQP detail
                 document.getElementById('aqp-canvas').innerHTML = '<div class="empty-state">Select an AQP from the grid above.</div>';
                 document.getElementById('aqp-detail-name').textContent = '';
@@ -641,18 +719,21 @@ _INDEX_HTML = r"""<!DOCTYPE html>
     }
 
     /* ---- Annotations ---- */
-    function renderAnnotations(query, annotations) {
-        const container = document.getElementById('panel-annotations');
+    function setAnnView(mode, btn) {
+        annViewMode = mode;
+        document.querySelectorAll('.ann-view-toggle button').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        if (lastQuery && currentAnnotations && currentAnnotations.length > 0)
+            renderAnnotations(lastQuery, currentAnnotations);
+    }
 
-        if (!annotations || annotations.length === 0) {
-            container.innerHTML = '<div class="sql-display">' + escapeHtml(query) + '</div>' +
-                '<div class="empty-state">No annotations generated.</div>';
-            return;
-        }
+    function badgeClass(target) {
+        if (['scan','join','sort','aggregate'].includes(target)) return 'badge-' + target;
+        return 'badge-other';
+    }
 
+    function buildHighlightedSql(query, annotations) {
         let sqlHtml = escapeHtml(query);
-
-        // Split at FROM to skip highlighting in the SELECT clause
         let selectPart = '';
         let restPart = sqlHtml;
         const fromMatch = sqlHtml.match(/\bFROM\b/i);
@@ -660,7 +741,6 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             selectPart = sqlHtml.substring(0, fromMatch.index);
             restPart = sqlHtml.substring(fromMatch.index);
         }
-
         const highlights = [];
         annotations.forEach((ann, idx) => {
             if (!ann.sql_keywords) return;
@@ -670,7 +750,6 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             });
         });
         highlights.sort((a, b) => b.text.length - a.text.length);
-
         const used = new Set();
         for (const hl of highlights) {
             const escaped = escapeHtml(hl.text);
@@ -679,33 +758,187 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             const key = hl.text.toLowerCase();
             if (used.has(key)) continue;
             if (regex.test(restPart)) {
+                const badge = '<span class="ann-badge ' + badgeClass(hl.target) + '">' + (hl.idx + 1) + '</span>';
                 restPart = restPart.replace(regex,
-                    '<span class="sql-highlight hl-' + hl.target + '" data-ann="' + hl.idx + '">$1</span>');
+                    '<span class="sql-highlight hl-' + hl.target + '" data-ann="' + hl.idx + '">$1' + badge + '</span>');
                 used.add(key);
             }
         }
-        sqlHtml = selectPart + restPart;
+        return selectPart + restPart;
+    }
 
+    function renderAnnotations(query, annotations) {
+        const container = document.getElementById('panel-annotations');
+        if (!annotations || annotations.length === 0) {
+            container.innerHTML = '<div class="sql-display">' + escapeHtml(query) + '</div>' +
+                '<div class="empty-state">No annotations generated.</div>';
+            return;
+        }
+
+        const sqlHtml = buildHighlightedSql(query, annotations);
+
+        if (annViewMode === 'list') renderAnnList(container, sqlHtml, annotations);
+        else if (annViewMode === 'popover') renderAnnPopover(container, sqlHtml, annotations);
+        else if (annViewMode === 'margin') renderAnnMargin(container, sqlHtml, annotations);
+    }
+
+    /* -- List view (original + index badges) -- */
+    function renderAnnList(container, sqlHtml, annotations) {
         let html = '<div class="sql-display">' + sqlHtml + '</div>';
         html += '<ul class="annotation-list">';
         annotations.forEach((ann, idx) => {
             const cls = 'ann-' + ann.target;
             html += '<li class="annotation-item ' + cls + '" data-ann="' + idx + '">';
-            html += '<div class="ann-type">' + escapeHtml(ann.target) + '</div>';
+            html += '<div class="ann-type"><span class="ann-badge ' + badgeClass(ann.target) + '">' + (idx + 1) + '</span> ' + escapeHtml(ann.target) + '</div>';
             html += '<div>' + escapeHtml(ann.description) + '</div>';
             html += '</li>';
         });
         html += '</ul>';
         container.innerHTML = html;
+        attachAnnListeners(container, 'list');
+    }
 
-        // Hover/click interactions
+    /* -- Popover view -- */
+    function renderAnnPopover(container, sqlHtml, annotations) {
+        container.innerHTML = '<div class="sql-display" style="position:relative;">' + sqlHtml + '</div>';
+        attachAnnListeners(container, 'popover');
+    }
+
+    let activePopoverAnn = null;  // track which annotation popover is open
+
+    function showPopover(container, span, annotations) {
+        const annIdx = parseInt(span.getAttribute('data-ann'));
+
+        // Toggle: if clicking the same keyword, close it
+        if (activePopoverAnn === annIdx) {
+            closePopover();
+            return;
+        }
+        closePopover();
+
+        const ann = annotations[annIdx];
+        if (!ann) return;
+
+        activePopoverAnn = annIdx;
+        const pop = document.createElement('div');
+        pop.className = 'ann-popover pop-' + ann.target;
+        pop.id = 'active-popover';
+        pop.innerHTML = '<button class="pop-close" onclick="closePopover()">&times;</button>' +
+            '<div class="ann-type" style="color:inherit;"><span class="ann-badge ' + badgeClass(ann.target) + '">' + (annIdx + 1) + '</span> ' + escapeHtml(ann.target).toUpperCase() + '</div>' +
+            '<div style="margin-top:4px;">' + escapeHtml(ann.description) + '</div>';
+
+        const sqlDisplay = container.querySelector('.sql-display');
+        sqlDisplay.style.position = 'relative';
+        sqlDisplay.appendChild(pop);
+
+        // Position near the keyword
+        const spanRect = span.getBoundingClientRect();
+        const parentRect = sqlDisplay.getBoundingClientRect();
+        pop.style.position = 'absolute';
+        pop.style.left = Math.max(0, Math.min(spanRect.left - parentRect.left, parentRect.width - 250)) + 'px';
+        pop.style.top = (spanRect.bottom - parentRect.top + 6) + 'px';
+    }
+
+    function closePopover() {
+        activePopoverAnn = null;
+        const existing = document.getElementById('active-popover');
+        if (existing) existing.remove();
+    }
+
+    /* -- Margin view (side-by-side with connecting lines) -- */
+    function renderAnnMargin(container, sqlHtml, annotations) {
+        let html = '<div class="ann-margin-wrap">';
+        html += '<div class="ann-margin-sql"><div class="sql-display">' + sqlHtml + '</div></div>';
+        html += '<div class="ann-margin-svg"><svg id="ann-margin-lines"></svg></div>';
+        html += '<div class="ann-margin-cards">';
+        annotations.forEach((ann, idx) => {
+            const cls = 'ann-' + ann.target;
+            html += '<div class="annotation-item ' + cls + '" data-ann="' + idx + '">';
+            html += '<div class="ann-type"><span class="ann-badge ' + badgeClass(ann.target) + '">' + (idx + 1) + '</span> ' + escapeHtml(ann.target) + '</div>';
+            html += '<div>' + escapeHtml(ann.description) + '</div>';
+            html += '</div>';
+        });
+        html += '</div></div>';
+        container.innerHTML = html;
+        attachAnnListeners(container, 'margin');
+        setTimeout(() => drawMarginLines(container), 60);
+    }
+
+    function drawMarginLines(container) {
+        const svg = container.querySelector('#ann-margin-lines');
+        if (!svg) return;
+        const wrap = container.querySelector('.ann-margin-wrap');
+        const wrapRect = wrap.getBoundingClientRect();
+        const svgCol = container.querySelector('.ann-margin-svg');
+        const svgRect = svgCol.getBoundingClientRect();
+        const W = svgRect.width;
+        const H = Math.max(wrapRect.height, svgRect.height);
+        svg.setAttribute('width', W);
+        svg.setAttribute('height', H);
+        svg.style.height = H + 'px';
+        svg.innerHTML = '';
+
+        const colorMap = { scan: '#0d7377', join: '#14a76c', sort: '#e8630a', aggregate: '#6c3483' };
+
+        // Collect all connection data
+        const conns = [];
+        container.querySelectorAll('.sql-highlight').forEach(span => {
+            const annIdx = span.getAttribute('data-ann');
+            const card = container.querySelector('.ann-margin-cards .annotation-item[data-ann="' + annIdx + '"]');
+            if (!card) return;
+            const spanRect = span.getBoundingClientRect();
+            const cardRect = card.getBoundingClientRect();
+            const y1 = spanRect.top + spanRect.height / 2 - wrapRect.top;
+            const y2 = cardRect.top + 14 - wrapRect.top;
+            const ann = currentAnnotations[parseInt(annIdx)];
+            const color = (ann && colorMap[ann.target]) || '#7f8c8d';
+            conns.push({ annIdx, y1, y2, color });
+        });
+
+        // Assign staggered X offsets to avoid overlapping vertical segments
+        // Sort by vertical midpoint, then spread offsets evenly across the gutter
+        const n = conns.length;
+        if (n === 0) return;
+        const sorted = conns.map((c, i) => ({ ...c, origIdx: i }));
+        sorted.sort((a, b) => ((a.y1 + a.y2) / 2) - ((b.y1 + b.y2) / 2));
+        const pad = 6;
+        const step = n > 1 ? (W - 2 * pad) / (n - 1) : 0;
+        sorted.forEach((c, rank) => {
+            conns[c.origIdx].xMid = pad + rank * step;
+        });
+
+        // Draw elbow polylines: left → xMid at y1 → xMid at y2 → right
+        conns.forEach(c => {
+            const pts = [
+                '0,' + c.y1,
+                c.xMid + ',' + c.y1,
+                c.xMid + ',' + c.y2,
+                W + ',' + c.y2
+            ].join(' ');
+            const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+            poly.setAttribute('points', pts);
+            poly.setAttribute('stroke', c.color);
+            poly.setAttribute('stroke-width', '1.5');
+            poly.setAttribute('fill', 'none');
+            poly.setAttribute('opacity', '0.5');
+            poly.setAttribute('data-ann', c.annIdx);
+            svg.appendChild(poly);
+        });
+    }
+
+    /* -- Shared event attachment -- */
+    function attachAnnListeners(container, mode) {
         container.querySelectorAll('.sql-highlight').forEach(span => {
             const annIdx = span.getAttribute('data-ann');
             span.addEventListener('mouseenter', () => highlightPair(container, annIdx, true));
             span.addEventListener('mouseleave', () => highlightPair(container, annIdx, false));
             span.addEventListener('click', () => {
-                const card = container.querySelector('.annotation-item[data-ann="' + annIdx + '"]');
-                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                if (mode === 'popover') {
+                    showPopover(container, span, currentAnnotations);
+                } else {
+                    const card = container.querySelector('.annotation-item[data-ann="' + annIdx + '"]');
+                    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
             });
         });
         container.querySelectorAll('.annotation-item').forEach(card => {
@@ -718,6 +951,17 @@ _INDEX_HTML = r"""<!DOCTYPE html>
     function highlightPair(container, annIdx, active) {
         container.querySelectorAll('.sql-highlight[data-ann="' + annIdx + '"]').forEach(el => el.classList.toggle('hl-active', active));
         container.querySelectorAll('.annotation-item[data-ann="' + annIdx + '"]').forEach(el => el.classList.toggle('ann-active', active));
+        // Highlight SVG lines in margin mode
+        container.querySelectorAll('polyline[data-ann="' + annIdx + '"]').forEach(el => {
+            el.setAttribute('opacity', active ? '1' : '0.5');
+            el.setAttribute('stroke-width', active ? '2.5' : '1.5');
+        });
+        // Cross-panel: highlight corresponding QEP tree nodes
+        const nodeIds = annNodeMap[annIdx] || [];
+        nodeIds.forEach(nid => {
+            const nodeEl = document.querySelector('.tree-node-box[data-node-id="' + nid + '"]');
+            if (nodeEl) nodeEl.classList.toggle('node-highlighted', active);
+        });
     }
 
     /* ---- QEP Detail ---- */
@@ -730,6 +974,8 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             return;
         }
         resetPanZoom('qep');
+        nodeIdCounter = 0;
+        nodeMetadata = {};
 
         const cost = qep[0].Plan['Total Cost'];
         let html = '<div class="qep-cost">Total Cost: <span class="cost-value">' + cost.toFixed(1) + '</span></div>';
@@ -913,6 +1159,17 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         const nodeType = escapeHtml(node['Node Type'] || 'Unknown');
         const cost = (node['Total Cost'] || 0).toFixed(1);
         const rows = node['Plan Rows'] || 0;
+        const nid = nodeIdCounter++;
+
+        // Store metadata for annotation matching
+        const condition = node['Hash Cond'] || node['Merge Cond'] || node['Join Filter'] || '';
+        nodeMetadata[nid] = {
+            nodeType: node['Node Type'] || '',
+            relation: (node['Relation Name'] || '').toLowerCase(),
+            condition: condition.replace(/^\(|\)$/g, '').toLowerCase(),
+            sortKey: (node['Sort Key'] || []).join(', ').toLowerCase(),
+            groupKey: (node['Group Key'] || []).join(', ').toLowerCase()
+        };
 
         let detailParts = [];
         if (node['Relation Name']) {
@@ -929,7 +1186,7 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         if (node['Group Key']) detailParts.push('Group: ' + escapeHtml(node['Group Key'].join(', ')));
         const detail = detailParts.join('<br>');
 
-        let html = '<div class="tree-node-box ' + cls + '">';
+        let html = '<div class="tree-node-box ' + cls + '" data-node-id="' + nid + '">';
         html += '<div class="tree-node-type">' + nodeType + '</div>';
         html += '<div class="tree-node-content">';
         if (detail) html += '<div class="tree-node-detail">' + detail + '</div>';
@@ -952,6 +1209,57 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         const div = document.createElement('div');
         div.appendChild(document.createTextNode(text));
         return div.innerHTML;
+    }
+
+    /* ---- Annotation-to-Node mapping ---- */
+    function buildAnnNodeMap() {
+        annNodeMap = {};
+        if (!currentAnnotations || !currentAnnotations.length) return;
+
+        currentAnnotations.forEach((ann, idx) => {
+            const matches = [];
+            const target = ann.target;
+            const relation = (ann.relation || '').toLowerCase();
+            const keywords = (ann.sql_keywords || []).map(k => k.toLowerCase().replace(/^\(|\)$/g, ''));
+
+            for (const [nid, meta] of Object.entries(nodeMetadata)) {
+                const nt = meta.nodeType.toLowerCase();
+
+                if (target === 'scan' && nt.includes('scan') && relation && meta.relation === relation) {
+                    matches.push(nid);
+                } else if (target === 'join' && (nt.includes('join') || nt.includes('nested loop'))) {
+                    // Match by condition
+                    if (meta.condition && keywords.length > 0) {
+                        const cond = meta.condition.replace(/^\(|\)$/g, '');
+                        for (const kw of keywords) {
+                            if (cond === kw || cond.replace(/\s/g,'') === kw.replace(/\s/g,'')) {
+                                matches.push(nid);
+                                break;
+                            }
+                        }
+                    } else if (!meta.condition && keywords.length === 0) {
+                        matches.push(nid);
+                    }
+                } else if (target === 'sort' && nt.includes('sort')) {
+                    if (meta.sortKey && keywords.length > 0) {
+                        for (const kw of keywords) {
+                            if (meta.sortKey.includes(kw)) { matches.push(nid); break; }
+                        }
+                    } else if (!meta.sortKey) {
+                        matches.push(nid);
+                    }
+                } else if (target === 'aggregate' && (nt.includes('aggregate') || nt.includes('group'))) {
+                    if (meta.groupKey && keywords.length > 0) {
+                        for (const kw of keywords) {
+                            if (meta.groupKey.includes(kw)) { matches.push(nid); break; }
+                        }
+                    } else if (!meta.groupKey && keywords.length === 0) {
+                        matches.push(nid);
+                    }
+                }
+            }
+            if (matches.length > 0) annNodeMap[idx] = matches;
+        });
     }
 
     /* ---- Column resize handles ---- */
@@ -979,17 +1287,27 @@ _INDEX_HTML = r"""<!DOCTYPE html>
                     const newRight = Math.max(120, rightW - dx);
                     leftCol.style.flex = '0 0 ' + newLeft + 'px';
                     rightCol.style.flex = '0 0 ' + newRight + 'px';
+                    redrawMarginIfActive();
                 }
                 function onUp() {
                     handle.classList.remove('active');
                     document.removeEventListener('mousemove', onMove);
                     document.removeEventListener('mouseup', onUp);
+                    redrawMarginIfActive();
                 }
                 document.addEventListener('mousemove', onMove);
                 document.addEventListener('mouseup', onUp);
             });
         });
     })();
+
+    /* ---- Redraw margin lines on resize ---- */
+    function redrawMarginIfActive() {
+        if (annViewMode !== 'margin') return;
+        const container = document.getElementById('panel-annotations');
+        if (container) drawMarginLines(container);
+    }
+    window.addEventListener('resize', redrawMarginIfActive);
 </script>
 
 </body>
@@ -1000,7 +1318,12 @@ _INDEX_HTML = r"""<!DOCTYPE html>
 @app.route("/")
 def index():
     """Serve the main HTML page from the embedded string."""
-    return _INDEX_HTML
+    from flask import make_response
+    resp = make_response(_INDEX_HTML)
+    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
+    return resp
 
 
 @app.route("/api/connect", methods=["POST"])
@@ -1052,4 +1375,4 @@ def launch_app(host="127.0.0.1", port=5000):
     url = f"http://{host}:{port}"
     threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     print(f"Starting server at {url}")
-    app.run(host=host, port=port, debug=False)
+    app.run(host=host, port=port, debug=True)
