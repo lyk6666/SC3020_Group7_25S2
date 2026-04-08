@@ -77,6 +77,15 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             font-size: 13px;
         }
 
+        .conn-label {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            color: rgba(255,255,255,0.7);
+            white-space: nowrap;
+        }
+
         .header-conn input {
             padding: 4px 8px;
             border: 1px solid rgba(255,255,255,0.3);
@@ -183,7 +192,9 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         }
         .aqp-cell:hover { border-color: #4a90d9; background: #eef5fc; }
         .aqp-cell.aqp-selected { border-color: #4a90d9; background: #dbeafe; box-shadow: 0 0 0 1px #4a90d9; }
-        .aqp-cell.aqp-same { border-color: #bbb; opacity: 0.5; }
+        .aqp-cell.aqp-same { border-color: #e74c3c; background: #fdecea; border-style: dashed; }
+        .aqp-cell.aqp-same .aqp-cell-diff { color: #c0392b; font-weight: 600; }
+        .aqp-cell.aqp-same .aqp-cell-cost { color: #e74c3c; }
 
         .aqp-cell-name { font-weight: 600; font-size: 11px; color: #333; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .aqp-cell-cost { font-size: 11px; color: #4a90d9; font-weight: 600; }
@@ -191,12 +202,30 @@ _INDEX_HTML = r"""<!DOCTYPE html>
 
         /* Row 2: annotation + QEP + AQP detail */
         .bottom-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 8px;
+            display: flex;
+            gap: 0;
             padding: 0 8px 8px;
             min-height: 0;
             overflow: hidden;
+        }
+
+        .bottom-row .detail-panel {
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .col-resize-handle {
+            width: 6px;
+            cursor: col-resize;
+            background: transparent;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 5;
+        }
+        .col-resize-handle:hover,
+        .col-resize-handle.active {
+            background: #4a90d9;
+            border-radius: 3px;
         }
 
         .detail-panel {
@@ -241,7 +270,7 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             transform-origin: 0 0;
             position: absolute;
             top: 0; left: 0;
-            padding: 30px 20px;
+            padding: 20px;
         }
 
         .zoom-controls {
@@ -429,11 +458,11 @@ _INDEX_HTML = r"""<!DOCTYPE html>
     <header>
         <span>SC3020 &mdash; SQL Query Annotation Tool</span>
         <div class="header-conn">
-            <input type="text" id="inp-host" value="127.0.0.1" placeholder="Host">
-            <input type="text" id="inp-port" value="5432" placeholder="Port" style="width:55px;">
-            <input type="text" id="inp-dbname" value="TPC-H" placeholder="Database">
-            <input type="text" id="inp-user" value="postgres" placeholder="User">
-            <input type="password" id="inp-password" value="" placeholder="Password">
+            <label class="conn-label">Localhost:<input type="text" id="inp-host" value="127.0.0.1" placeholder="Host"></label>
+            <label class="conn-label">Port:<input type="text" id="inp-port" value="5432" placeholder="Port" style="width:55px;"></label>
+            <label class="conn-label">Database:<input type="text" id="inp-dbname" value="TPC-H" placeholder="Database"></label>
+            <label class="conn-label">User:<input type="text" id="inp-user" value="postgres" placeholder="User"></label>
+            <label class="conn-label">Password:<input type="password" id="inp-password" value="" placeholder="Password"></label>
             <button class="btn-sm btn-sm-primary" id="btn-connect" onclick="doConnect()">Connect</button>
             <span class="status-dot off" id="conn-dot"></span>
         </div>
@@ -458,17 +487,19 @@ _INDEX_HTML = r"""<!DOCTYPE html>
     </div>
 
     <!-- Row 2: Annotation | QEP Detail | AQP Detail -->
-    <div class="bottom-row">
+    <div class="bottom-row" id="bottom-row">
         <!-- Left: Query + Annotations -->
-        <div class="detail-panel">
+        <div class="detail-panel" id="col-0">
             <div class="detail-panel-header">Query + Annotations</div>
             <div class="detail-panel-body" id="panel-annotations">
                 <div class="empty-state">Run a query to see annotations.</div>
             </div>
         </div>
 
+        <div class="col-resize-handle" data-col="0"></div>
+
         <!-- Middle: QEP Detail -->
-        <div class="detail-panel">
+        <div class="detail-panel" id="col-1">
             <div class="detail-panel-header">
                 QEP Detail
                 <div class="view-toggle" id="qep-toggle" style="margin:0;margin-left:auto;"></div>
@@ -485,8 +516,10 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             </div>
         </div>
 
+        <div class="col-resize-handle" data-col="1"></div>
+
         <!-- Right: AQP Detail -->
-        <div class="detail-panel">
+        <div class="detail-panel" id="col-2">
             <div class="detail-panel-header">
                 AQP Detail
                 <span id="aqp-detail-name" style="color:#4a90d9;font-size:12px;font-weight:600;text-transform:none;"></span>
@@ -618,6 +651,16 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         }
 
         let sqlHtml = escapeHtml(query);
+
+        // Split at FROM to skip highlighting in the SELECT clause
+        let selectPart = '';
+        let restPart = sqlHtml;
+        const fromMatch = sqlHtml.match(/\bFROM\b/i);
+        if (fromMatch) {
+            selectPart = sqlHtml.substring(0, fromMatch.index);
+            restPart = sqlHtml.substring(fromMatch.index);
+        }
+
         const highlights = [];
         annotations.forEach((ann, idx) => {
             if (!ann.sql_keywords) return;
@@ -635,12 +678,13 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             const regex = new RegExp('(?!<[^>]*?)(' + safePattern + ')(?![^<]*?>)', 'i');
             const key = hl.text.toLowerCase();
             if (used.has(key)) continue;
-            if (regex.test(sqlHtml)) {
-                sqlHtml = sqlHtml.replace(regex,
+            if (regex.test(restPart)) {
+                restPart = restPart.replace(regex,
                     '<span class="sql-highlight hl-' + hl.target + '" data-ann="' + hl.idx + '">$1</span>');
                 used.add(key);
             }
         }
+        sqlHtml = selectPart + restPart;
 
         let html = '<div class="sql-display">' + sqlHtml + '</div>';
         html += '<ul class="annotation-list">';
@@ -699,6 +743,9 @@ _INDEX_HTML = r"""<!DOCTYPE html>
 
         toggle.innerHTML = '<button class="active" onclick="toggleView(\'qep\',\'tree\',this)">Tree</button>' +
             '<button onclick="toggleView(\'qep\',\'json\',this)">JSON</button>';
+
+        // Auto-fit after DOM renders (use timeout for stable layout)
+        setTimeout(() => { fitToViewport('qep'); }, 80);
     }
 
     /* ---- AQP Grid ---- */
@@ -765,6 +812,9 @@ _INDEX_HTML = r"""<!DOCTYPE html>
 
         toggle.innerHTML = '<button class="active" onclick="toggleView(\'aqp\',\'tree\',this)">Tree</button>' +
             '<button onclick="toggleView(\'aqp\',\'json\',this)">JSON</button>';
+
+        // Auto-fit after DOM renders (use timeout for stable layout)
+        setTimeout(() => { fitToViewport('aqp'); }, 80);
     }
 
     function toggleView(panel, view, btn) {
@@ -786,9 +836,30 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         canvas.style.transform = 'translate(' + s.x + 'px,' + s.y + 'px) scale(' + s.scale + ')';
     }
 
+    function fitToViewport(panel) {
+        const vp = document.getElementById(panel + '-viewport');
+        const canvas = document.getElementById(panel + '-canvas');
+        if (!vp || !canvas) return;
+        // Temporarily reset transform to measure natural size
+        canvas.style.transform = 'translate(0,0) scale(1)';
+        // Force reflow
+        void canvas.offsetHeight;
+        const cw = canvas.scrollWidth;
+        const ch = canvas.scrollHeight;
+        const vw = vp.clientWidth;
+        const vh = vp.clientHeight;
+        if (cw === 0 || ch === 0 || vw === 0 || vh === 0) { resetPanZoom(panel); return; }
+        const scaleX = vw / cw;
+        const scaleY = vh / ch;
+        const scale = Math.min(scaleX, scaleY, 1); // don't enlarge beyond 1
+        // Position at top-left corner
+        panelState[panel] = { scale: scale, x: 0, y: 0, dragging: false, startX: 0, startY: 0 };
+        applyTransform(panel);
+    }
+
     function zoomPanel(panel, delta) {
         const s = panelState[panel];
-        if (delta === 0) { resetPanZoom(panel); return; }
+        if (delta === 0) { fitToViewport(panel); return; }
         s.scale = Math.max(0.2, Math.min(3, s.scale + delta));
         applyTransform(panel);
     }
@@ -882,6 +953,43 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         div.appendChild(document.createTextNode(text));
         return div.innerHTML;
     }
+
+    /* ---- Column resize handles ---- */
+    (function() {
+        const row = document.getElementById('bottom-row');
+        const handles = row.querySelectorAll('.col-resize-handle');
+        const cols = [document.getElementById('col-0'), document.getElementById('col-1'), document.getElementById('col-2')];
+
+        handles.forEach(handle => {
+            let startX, leftW, rightW, leftCol, rightCol;
+
+            handle.addEventListener('mousedown', e => {
+                e.preventDefault();
+                const idx = parseInt(handle.getAttribute('data-col'));
+                leftCol = cols[idx];
+                rightCol = cols[idx + 1];
+                startX = e.clientX;
+                leftW = leftCol.getBoundingClientRect().width;
+                rightW = rightCol.getBoundingClientRect().width;
+                handle.classList.add('active');
+
+                function onMove(ev) {
+                    const dx = ev.clientX - startX;
+                    const newLeft = Math.max(120, leftW + dx);
+                    const newRight = Math.max(120, rightW - dx);
+                    leftCol.style.flex = '0 0 ' + newLeft + 'px';
+                    rightCol.style.flex = '0 0 ' + newRight + 'px';
+                }
+                function onUp() {
+                    handle.classList.remove('active');
+                    document.removeEventListener('mousemove', onMove);
+                    document.removeEventListener('mouseup', onUp);
+                }
+                document.addEventListener('mousemove', onMove);
+                document.addEventListener('mouseup', onUp);
+            });
+        });
+    })();
 </script>
 
 </body>
