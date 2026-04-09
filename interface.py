@@ -1375,4 +1375,4 @@ def launch_app(host="127.0.0.1", port=5000):
     url = f"http://{host}:{port}"
     threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     print(f"Starting server at {url}")
-    app.run(host=host, port=port, debug=True)
+    app.run(host=host, port=port, debug=False)
