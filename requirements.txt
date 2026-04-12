@@ -1,0 +1,9 @@
+# Install:
+#   pip install -r requirements.txt
+
+# Web server (interface.py)
+Flask>=3.1.0
+
+# PostgreSQL driver (preprocessing.py)
+# On a system where libpq headers are available you may use psycopg2 instead.
+psycopg2-binary>=2.9.0
