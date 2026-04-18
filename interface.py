@@ -591,7 +591,7 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         <div class="detail-panel" id="col-2">
             <div class="detail-panel-header">
                 AQP Detail
-                <span id="aqp-detail-name" style="color:#4a90d9;font-size:12px;font-weight:600;text-transform:none;"></span>
+                <span id="aqp-detail-name" style="color:#4a90d9;font-size:9px;font-weight:600;text-transform:none;"></span>
                 <div class="view-toggle" id="aqp-toggle" style="margin:0;margin-left:auto;"></div>
             </div>
             <div class="plan-viewport" id="aqp-viewport">
